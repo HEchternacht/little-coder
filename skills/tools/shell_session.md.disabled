@@ -21,11 +21,22 @@ RULES:
 - If timed_out=true, do NOT just retry; diagnose (longer timeout, narrower command).
 
 EXAMPLE:
-```tool
-{"name": "ShellSession", "input": {"command": "cd /work && ls -la"}}
-```
+<tool_call>
+<function=ShellSession>
+<parameter=command>
+cd /work && ls -la
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE with timeout:
-```tool
-{"name": "ShellSession", "input": {"command": "pip install -q requests", "timeout": 180}}
-```
+<tool_call>
+<function=ShellSession>
+<parameter=command>
+pip install -q requests
+</parameter>
+<parameter=timeout>
+180
+</parameter>
+</function>
+</tool_call>

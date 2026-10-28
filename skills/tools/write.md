@@ -23,7 +23,16 @@ WHEN TO USE `edit` INSTEAD:
 If you need to completely replace an existing file's content, `edit` can still do that: pass the entire current content as `oldText` and the full new content as `newText`. Use `read` first if you don't already have the file's current content.
 
 EXAMPLE:
-```tool
-{"name": "write", "input": {"path": "/tmp/example/new_module.py", "content": "def hello():\n    return 'hi'\n"}}
-```
+<tool_call>
+<function=write>
+<parameter=path>
+/tmp/example/new_module.py
+</parameter>
+<parameter=content>
+def hello():
+    return 'hi'
+
+</parameter>
+</function>
+</tool_call>
 NOTE: Always use the EXACT file path given in the task, never a placeholder.

@@ -19,6 +19,10 @@ RULES:
 - If the page is mostly boilerplate (nav/footer), scroll into the article section first (BrowserScroll) before extracting.
 
 EXAMPLE:
-```tool
-{"name": "BrowserExtract", "input": {"cursor": "0"}}
-```
+<tool_call>
+<function=BrowserExtract>
+<parameter=cursor>
+0
+</parameter>
+</function>
+</tool_call>

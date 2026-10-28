@@ -20,11 +20,25 @@ RULES:
 - Good for finding function definitions, imports, references
 
 EXAMPLE:
-```tool
-{"name": "grep", "input": {"pattern": "def main", "glob": "*.py"}}
-```
+<tool_call>
+<function=grep>
+<parameter=pattern>
+def main
+</parameter>
+<parameter=glob>
+*.py
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE with path:
-```tool
-{"name": "grep", "input": {"pattern": "TODO|FIXME", "path": "/path/to/project/"}}
-```
+<tool_call>
+<function=grep>
+<parameter=pattern>
+TODO|FIXME
+</parameter>
+<parameter=path>
+/path/to/project/
+</parameter>
+</function>
+</tool_call>

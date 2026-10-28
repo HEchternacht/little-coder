@@ -18,6 +18,16 @@ RULES:
 - The returned id is what you cite in your final answer (e.g. `per e3a1f2`).
 
 EXAMPLE:
-```tool
-{"name": "EvidenceAdd", "input": {"source": "https://en.wikipedia.org/wiki/Turing_machine", "note": "Turing machine introduced in 1936", "snippet": "The Turing machine was invented in 1936 by Alan Turing."}}
-```
+<tool_call>
+<function=EvidenceAdd>
+<parameter=source>
+https://en.wikipedia.org/wiki/Turing_machine
+</parameter>
+<parameter=note>
+Turing machine introduced in 1936
+</parameter>
+<parameter=snippet>
+The Turing machine was invented in 1936 by Alan Turing.
+</parameter>
+</function>
+</tool_call>

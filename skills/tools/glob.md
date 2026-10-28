@@ -18,11 +18,22 @@ RULES:
 - Good for finding files by extension or name pattern
 
 EXAMPLE:
-```tool
-{"name": "glob", "input": {"pattern": "**/*.py"}}
-```
+<tool_call>
+<function=glob>
+<parameter=pattern>
+**/*.py
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE with path:
-```tool
-{"name": "glob", "input": {"pattern": "*.md", "path": "/path/to/docs/"}}
-```
+<tool_call>
+<function=glob>
+<parameter=pattern>
+*.md
+</parameter>
+<parameter=path>
+/path/to/docs/
+</parameter>
+</function>
+</tool_call>

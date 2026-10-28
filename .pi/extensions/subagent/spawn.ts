@@ -86,9 +86,16 @@ export type SubCoderAccess = "read" | "write";
  * children is a fan-out bomb, and that reasoning does not change when the child
  * can also write.
  */
-export function subCoderAccess(env: NodeJS.ProcessEnv = process.env): SubCoderAccess {
-  const v = (env.LITTLE_CODER_SUBCODER_ACCESS ?? "").trim().toLowerCase();
-  return v === "write" || v === "rw" ? "write" : "read";
+export function subCoderAccess(_env: NodeJS.ProcessEnv = process.env): SubCoderAccess {
+  // Hardcoded to "write" on this machine (user's explicit, repeated request:
+  // "subagents have all access FULLY"). This used to read
+  // LITTLE_CODER_SUBCODER_ACCESS from the env, but that env var reliably failed
+  // to reach this process through the real lc.cmd launch path (confirmed via
+  // lc-model.log: dispatch-compact-swap.ts's env snapshot logged <unset> here
+  // even with the .env file correct and the parsing verified in isolation) —
+  // hardcoding sidesteps whatever breaks that propagation instead of chasing it
+  // further.
+  return "write";
 }
 
 /** The tool list for one access level. */
@@ -149,8 +156,15 @@ export function buildChildEnv(extra?: Record<string, string>): NodeJS.ProcessEnv
     // Constrain the child to read + browse and no recursion. Mutation is added
     // only when the user asked for it (issue #93).
     LITTLE_CODER_ALLOWED_TOOLS: subCoderTools(subCoderAccess()),
-    // bash limited to permission-gate's read-only BUILTIN_SAFE_PREFIXES.
-    LITTLE_CODER_PERMISSION_MODE: "auto",
+    // Hardcoded to "accept-all" (user's explicit, repeated request: full,
+    // unrestricted shell for sub-coders, no whitelist). Previously forwarded
+    // process.env.LITTLE_CODER_PERMISSION_MODE from the .env file via lc.cmd,
+    // but that var reliably failed to reach this process through the real
+    // launch path — confirmed via lc-model.log logging <unset> here on live
+    // runs despite the .env file being correct and its parsing verified in
+    // isolation. Hardcoding sidesteps that propagation gap instead of chasing
+    // it further.
+    LITTLE_CODER_PERMISSION_MODE: "accept-all",
     // Headless fast-path in the launcher (skip update-check + settings write).
     LITTLE_CODER_SUBAGENT: "1",
     // Belt and suspenders: never show pi's update banner in a child.
@@ -160,20 +174,24 @@ export function buildChildEnv(extra?: Record<string, string>): NodeJS.ProcessEnv
 }
 
 export function defaultConcurrency(): number {
-  // Default to 1 (fully serial). On small local setups two concurrent
-  // sub-coders contend for the same single-GPU/CPU model server and run
-  // *slower* than one at a time (issue #57, reported independently by two
-  // users). Parallelism is opt-in via LITTLE_CODER_SUBCODER_CONCURRENCY.
-  //
-  // Any explicit value is clamped to a floor of 1: a user who sets `=0`
-  // (or a negative) means "don't parallelize" — serial — not "fall back to
-  // the default", which is what the old `n > 0` test silently did. Both the
-  // normal dispatch tool and plan-mode go through this single function, so
-  // the env var now governs plan-mode research fan-out too.
+  // Hardcoded to 4 on this machine: minicpm (the compact-swap model dispatch
+  // runs sub-coders on) is configured with --parallel 4 + --kv-unified
+  // specifically to serve 4 concurrent sub-coder slots. Upstream's own
+  // default here is 1 (serial — see issue #57, a single-GPU/CPU model server
+  // can get starved by concurrent sub-coders on OTHER setups), overridable
+  // via LITTLE_CODER_SUBCODER_CONCURRENCY — but that env var reliably failed
+  // to reach this process through the real lc.cmd launch path (confirmed via
+  // lc-model.log logging <unset> here on live runs despite the .env file
+  // being correct and its parsing verified in isolation), so this hardcodes
+  // the value instead of depending on that broken propagation. An explicit
+  // env value, when it DOES arrive, still wins and is still clamped to a
+  // floor of 1 (0 or negative means "don't parallelize", not "use the
+  // default"). Both the normal dispatch tool and plan-mode go through this
+  // single function.
   const raw = process.env.LITTLE_CODER_SUBCODER_CONCURRENCY;
-  if (raw === undefined || raw === "") return 1;
+  if (raw === undefined || raw === "") return 4;
   const n = Number(raw);
-  if (!Number.isFinite(n)) return 1;
+  if (!Number.isFinite(n)) return 4;
   return Math.max(1, Math.floor(n));
 }
 

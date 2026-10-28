@@ -1,0 +1,196 @@
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Type } from "@sinclair/typebox";
+import {
+  runSubCoder,
+  runSubCodersConcurrent,
+  truncateReport,
+  SUBCODER_ALLOWED_TOOLS,
+  type SubCoderItem,
+  type SubCoderResult,
+} from "../subagent/spawn.ts";
+import { SubCoderTracker } from "../subagent/tracker.ts";
+import { currentModelId, makeComponent } from "../subagent/index.ts";
+
+// The `review` tool: a read-only sibling of `dispatch` (see ../subagent). The
+// main little-coder spawns isolated child little-coder sessions ("sub-
+// reviewers") to review ONE file each — read that file ONLY (no following
+// imports, no cross-file inspection) and report bugs fast. Forced read-only
+// via `allowedTools: SUBCODER_ALLOWED_TOOLS` regardless of the `dispatch`
+// write toggle (subCoderAccess in spawn.ts) — a reviewer that can edit the
+// file it's reviewing isn't a review.
+
+/** Basename of a path, used as the tracker label. */
+function shortLabel(file: string): string {
+  const base = file.split(/[\\/]/).pop() || file;
+  return base.length > 28 ? `${base.slice(0, 27)}…` : base;
+}
+
+function buildReviewTask(file: string, focus?: string): string {
+  const base =
+    `Read \`${file}\` ONLY and review it for correctness bugs, edge cases, and quality problems. ` +
+    "Do NOT read or inspect any other file — no following imports, no cross-file checks. Judge the " +
+    "file on its own. Be fast: read it once, then answer immediately. List concrete problems found, " +
+    "each with a line number and why it's a problem. If you find none, say so explicitly — do not " +
+    "invent issues.";
+  return focus ? `${base} Pay particular attention to: ${focus}` : base;
+}
+
+const REVIEW_REPORT_SUFFIX =
+  "\n\nReply immediately with a FAST, CONCISE bug list for this file only (≤ ~150 words): a bulleted " +
+  "list of concrete problems, each with a line number, severity (high/medium/low), and a one-line " +
+  "reason. If nothing is wrong, say so in one line. Do NOT paste file contents, do NOT discuss other " +
+  "files, do NOT pad the answer.";
+
+function buildContent(results: SubCoderResult[]): string {
+  if (results.length === 1) {
+    const r = results[0];
+    if (r.exitCode !== 0) return `Sub-reviewer "${r.label}" ${r.stopReason || "failed"}: ${r.errorMessage || "(no output)"}`;
+    return truncateReport(r.report) || "(no issues reported)";
+  }
+  const ok = results.filter((r) => r.exitCode === 0).length;
+  const blocks = results.map((r) => {
+    const status = r.exitCode === 0 ? "" : ` [${r.stopReason || "failed"}]`;
+    const body = r.exitCode === 0 ? truncateReport(r.report) : r.errorMessage || "(no output)";
+    return `### ${r.label}${status}\n${body || "(no issues reported)"}`;
+  });
+  return `${ok}/${results.length} sub-reviewers succeeded.\n\n${blocks.join("\n\n")}`;
+}
+
+export default function (pi: ExtensionAPI) {
+  pi.registerTool({
+    name: "review",
+    label: "Dispatch sub-reviewer",
+    description: [
+      "Dispatch one or more isolated sub-reviewers to fast-review specific files for bugs. Each",
+      "reads ONLY its own assigned file (no following imports, no cross-file inspection) and",
+      "answers immediately with a concise bug list — read-only (read, grep, glob, webfetch,",
+      "websearch, browser, read-only bash), CANNOT edit, write, or dispatch further sub-agents,",
+      "no matter what `dispatch` is currently allowed to do. Use this once a change is finished:",
+      "review the files you touched (or the important ones) in parallel instead of reviewing",
+      "them yourself. Single: { file }. Parallel: { files: [...] }. Optional: { focus } to steer",
+      "what the reviewers pay attention to.",
+    ].join(" "),
+    parameters: Type.Object({
+      file: Type.Optional(Type.String({ description: "A single file to review (single mode)" })),
+      files: Type.Optional(
+        Type.Array(Type.String(), { description: "Files to review in parallel" }),
+      ),
+      focus: Type.Optional(
+        Type.String({ description: "Optional: specific thing(s) the reviewers should pay attention to" }),
+      ),
+      cwd: Type.Optional(Type.String({ description: "Working directory for the sub-reviewers (default: current)" })),
+    }),
+
+    async execute(_toolCallId, params, signal, onUpdate, ctx) {
+      const hasSingle = typeof params.file === "string" && params.file.trim().length > 0;
+      const hasMany = Array.isArray(params.files) && params.files.length > 0;
+      if (hasSingle === hasMany) {
+        return {
+          content: [{ type: "text", text: "Provide exactly one of `file` (single) or `files` (parallel)." }],
+          details: { results: [] },
+          isError: true,
+        };
+      }
+      const cwd = params.cwd || ctx.cwd;
+      const files = hasSingle ? [params.file!] : params.files!;
+      const items: SubCoderItem[] = files.map((f, i) => ({
+        id: String(i + 1),
+        label: shortLabel(f),
+        task: buildReviewTask(f, params.focus),
+        cwd,
+      }));
+
+      const model = currentModelId(ctx);
+      const tracker = new SubCoderTracker(ctx as any, { key: "subreviewers" });
+      tracker.begin(items.map((it) => ({ id: it.id, label: it.label })));
+
+      const streamToToolCard = (results: SubCoderResult[]) => {
+        if (!onUpdate) return;
+        const done = results.filter((r) => r.exitCode !== -1).length;
+        onUpdate({
+          content: [{ type: "text", text: `${done}/${results.length} sub-reviewers done…` }],
+          details: { results },
+        });
+      };
+
+      let results: SubCoderResult[];
+      try {
+        if (hasSingle) {
+          const r = await runSubCoder({
+            ...items[0],
+            model,
+            signal,
+            allowedTools: SUBCODER_ALLOWED_TOOLS,
+            reportSuffix: REVIEW_REPORT_SUFFIX,
+            onUpdate: (live) => {
+              tracker.update([live]);
+              streamToToolCard([live]);
+            },
+          });
+          results = [r];
+        } else {
+          results = await runSubCodersConcurrent(items, {
+            model,
+            signal,
+            allowedTools: SUBCODER_ALLOWED_TOOLS,
+            reportSuffix: REVIEW_REPORT_SUFFIX,
+            onUpdate: (all) => {
+              tracker.update(all);
+              streamToToolCard(all);
+            },
+          });
+        }
+      } finally {
+        tracker.end();
+      }
+
+      const anyError = results.some((r) => r.exitCode !== 0);
+      const allError = results.every((r) => r.exitCode !== 0);
+      return {
+        content: [{ type: "text", text: buildContent(results) }],
+        details: { results },
+        isError: allError && anyError,
+      };
+    },
+
+    renderCall(args: any, theme: any) {
+      const lines: string[] = [];
+      const title = theme.fg("toolTitle", theme.bold("review "));
+      if (Array.isArray(args.files) && args.files.length > 0) {
+        lines.push(title + theme.fg("accent", `${args.files.length} sub-reviewers`));
+        for (const f of args.files) {
+          lines.push(`  ${theme.fg("accent", String(f))}`);
+        }
+      } else {
+        const file = String(args.file ?? "…");
+        lines.push(title + theme.fg("dim", file));
+      }
+      return makeComponent(lines);
+    },
+
+    renderResult(result: any, options: any, theme: any) {
+      const expanded = !!options?.expanded;
+      const results: SubCoderResult[] = result?.details?.results ?? [];
+      if (results.length === 0) {
+        const t = result?.content?.[0];
+        return makeComponent([t?.type === "text" ? t.text : "(no output)"]);
+      }
+      const ok = results.filter((r) => r.exitCode === 0).length;
+      const lines: string[] = [
+        theme.fg("toolTitle", theme.bold("review ")) + theme.fg("accent", `${ok}/${results.length} sub-reviewers`),
+      ];
+      for (const r of results) {
+        const icon = r.exitCode === 0 ? theme.fg("success", "✓") : theme.fg("error", "✗");
+        lines.push("");
+        lines.push(`${icon} ${theme.fg("accent", r.label)}`);
+        const body = r.exitCode === 0 ? r.report : r.errorMessage || r.stderr || "(no output)";
+        const bodyLines = body.trim() ? body.trim().split("\n") : ["(no output)"];
+        const shown = expanded ? bodyLines : bodyLines.slice(0, 4);
+        for (const bl of shown) lines.push(theme.fg("toolOutput", bl));
+        if (!expanded && bodyLines.length > shown.length) lines.push(theme.fg("muted", "  …"));
+      }
+      if (!expanded) lines.push(theme.fg("muted", "(Ctrl+O to expand)"));
+      return makeComponent(lines);
+    },
+  });
+}

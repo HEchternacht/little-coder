@@ -29,14 +29,31 @@ checked every five minutes is 71 useless turns.
 - `every_n_matches` — only wake on every Nth match, to throttle a chatty pattern
 
 EXAMPLE — a training run where only a crash or every 10th eval matters:
-```tool
-{"name": "ShellStart", "input": {"command": "python train.py --epochs 50", "label": "finetune", "wake_on": {"match": ["Traceback", "CUDA out of memory", "val_loss="], "every_n_matches": 10, "silence": "15m"}}}
-```
+<tool_call>
+<function=ShellStart>
+<parameter=command>
+python train.py --epochs 50
+</parameter>
+<parameter=label>
+finetune
+</parameter>
+<parameter=wake_on>
+{"match": ["Traceback", "CUDA out of memory", "val_loss="], "every_n_matches": 10, "silence": "15m"}
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE — a build you only care about the end of:
-```tool
-{"name": "ShellStart", "input": {"command": "npm run build", "label": "build"}}
-```
+<tool_call>
+<function=ShellStart>
+<parameter=command>
+npm run build
+</parameter>
+<parameter=label>
+build
+</parameter>
+</function>
+</tool_call>
 
 RELATED: `ShellList` (what is running), `ShellLog` (read output when you have a
 reason to), `ShellSend` (write to stdin), `ShellStop` (kill it).

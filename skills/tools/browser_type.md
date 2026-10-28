@@ -17,6 +17,16 @@ RULES:
 - Selector must uniquely identify the input (e.g. `input[name="q"]`).
 
 EXAMPLE:
-```tool
-{"name": "BrowserType", "input": {"selector": "input[name=\"q\"]", "text": "Alan Turing", "submit": true}}
-```
+<tool_call>
+<function=BrowserType>
+<parameter=selector>
+input[name="q"]
+</parameter>
+<parameter=text>
+Alan Turing
+</parameter>
+<parameter=submit>
+true
+</parameter>
+</function>
+</tool_call>

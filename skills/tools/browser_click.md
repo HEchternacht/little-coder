@@ -15,11 +15,22 @@ RULES:
 - If the click fails with "Error clicking", the selector was probably wrong; extract and choose a different target rather than guessing again.
 
 EXAMPLE (role+name):
-```tool
-{"name": "BrowserClick", "input": {"role": "link", "name": "Edit this page"}}
-```
+<tool_call>
+<function=BrowserClick>
+<parameter=role>
+link
+</parameter>
+<parameter=name>
+Edit this page
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE (CSS):
-```tool
-{"name": "BrowserClick", "input": {"selector": "a.external"}}
-```
+<tool_call>
+<function=BrowserClick>
+<parameter=selector>
+a.external
+</parameter>
+</function>
+</tool_call>

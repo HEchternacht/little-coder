@@ -81,9 +81,9 @@ function editRecipe(resolved: string): string {
     `Write refused — ${resolved} already exists.\n` +
     `\n` +
     `Write is for creating NEW files only. To change an existing file, use Edit:\n` +
-    `  {"name": "edit", "input": {"path": "${resolved}", ` +
-    `"edits": [{"oldText": "<exact text currently in the file>", ` +
-    `"newText": "<replacement text>"}]}}\n` +
+    `<tool_call>\n<function=edit>\n<parameter=path>\n${resolved}\n</parameter>\n<parameter=edits>\n` +
+    `[{"oldText": "<exact text currently in the file>", "newText": "<replacement text>"}]\n` +
+    `</parameter>\n</function>\n</tool_call>\n` +
     `\n` +
     `If you do not already know the file's current content, Read it first to get the ` +
     `exact text for oldText (whitespace and indentation must match). Include enough ` +

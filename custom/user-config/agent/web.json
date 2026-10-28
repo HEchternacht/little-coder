@@ -1,0 +1,161 @@
+{
+  "keys": {
+    "exa": "YOUR_EXA_API_KEY",
+    "tavily": "YOUR_TAVILY_API_KEY",
+    "brave": "YOUR_BRAVE_API_KEY",
+    "braveSearch": "YOUR_BRAVE_SEARCH_API_KEY",
+    "linkup": "YOUR_LINKUP_API_KEY",
+    "parallel": "YOUR_PARALLEL_API_KEY",
+    "perplexity": "YOUR_PERPLEXITY_API_KEY",
+    "gemini": "YOUR_GEMINI_API_KEY",
+    "jina": "YOUR_JINA_API_KEY",
+    "kagi": "YOUR_KAGI_API_KEY",
+    "firecrawl": "YOUR_FIRECRAWL_API_KEY",
+    "serper": "YOUR_SERPER_API_KEY",
+    "groq": "YOUR_GROQ_API_KEY",
+    "cerebras": "YOUR_CEREBRAS_API_KEY",
+    "geminiLlm": "YOUR_GEMINI_LLM_API_KEY",
+    "mistral": "YOUR_MISTRAL_API_KEY",
+    "openrouter": "YOUR_OPENROUTER_API_KEY",
+    "github": "YOUR_GITHUB_API_KEY",
+    "nvidia": "YOUR_NVIDIA_API_KEY",
+    "huggingface": "YOUR_HUGGINGFACE_API_KEY",
+    "sambanova": "YOUR_SAMBANOVA_API_KEY"
+  },
+  "searchOrder": [
+    "linkup",
+    "tavily",
+    "exa",
+    "cohere",
+    "geminiLlm",
+    "zai",
+    "groq",
+    "jina",
+    "openrouter",
+    "orcarouter",
+    "freectlCloud",
+    "gemini",
+    "brave",
+    "parallel",
+    "perplexity",
+    "kagi",
+    "cerebras",
+    "mistral",
+    "github",
+    "nvidia",
+    "huggingface",
+    "sambanova",
+    "freectl",
+    "strata",
+    "raw"
+  ],
+  "fetchOrder": [
+    "openrouter",
+    "freectlCloud",
+    "groq",
+    "cohere",
+    "zai",
+    "geminiLlm",
+    "exa",
+    "tavily",
+    "firecrawl",
+    "gemini",
+    "orcarouter",
+    "parallel",
+    "cerebras",
+    "mistral",
+    "github",
+    "nvidia",
+    "huggingface",
+    "sambanova",
+    "freectl",
+    "strata",
+    "raw"
+  ],
+  "rawSearchOrder": [
+    "exa",
+    "tavily",
+    "brave",
+    "serper",
+    "jina",
+    "firecrawl",
+    "linkup",
+    "searxng",
+    "ddg"
+  ],
+  "pageOrder": [
+    "local",
+    "jina",
+    "firecrawl",
+    "linkup"
+  ],
+  "geminiModel": "gemini-3.5-flash-lite",
+  "searxngUrl": "",
+  "llm": {
+    "groq": {
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "model": "openai/gpt-oss-120b"
+    },
+    "cerebras": {
+      "baseUrl": "https://api.cerebras.ai/v1",
+      "model": "gpt-oss-120b"
+    },
+    "geminiLlm": {
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "model": "gemini-3.5-flash-lite"
+    },
+    "mistral": {
+      "baseUrl": "https://api.mistral.ai/v1",
+      "model": "mistral-small-latest"
+    },
+    "openrouter": {
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "model": "openrouter/free"
+    },
+    "github": {
+      "baseUrl": "https://models.github.ai/inference",
+      "model": "openai/gpt-4.1-mini"
+    },
+    "nvidia": {
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "model": "meta/llama-3.3-70b-instruct"
+    },
+    "huggingface": {
+      "baseUrl": "https://router.huggingface.co/v1",
+      "model": "meta-llama/Llama-3.3-70B-Instruct"
+    },
+    "sambanova": {
+      "baseUrl": "https://api.sambanova.ai/v1",
+      "model": "Meta-Llama-3.3-70B-Instruct"
+    },
+    "strata": {
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "model": "qwen3.8-flash-next-coder-iq1_m"
+    },
+    "cohere": {
+      "baseUrl": "https://api.cohere.ai/compatibility/v1",
+      "model": "command-a-03-2025",
+      "apiKey": "YOUR_COHERE_API_KEY"
+    },
+    "zai": {
+      "baseUrl": "https://api.z.ai/api/paas/v4",
+      "model": "glm-4.7-flash",
+      "apiKey": "YOUR_ZAI_API_KEY"
+    },
+    "orcarouter": {
+      "baseUrl": "https://api.orcarouter.ai/v1",
+      "model": "orcarouter/free",
+      "apiKey": "YOUR_ORCAROUTER_API_KEY"
+    },
+    "freectlCloud": {
+      "baseUrl": "https://YOUR-FREECTL-WORKER.workers.dev/v1",
+      "model": "default",
+      "apiKey": "YOUR_FREECTL_CLOUD_API_KEY"
+    },
+    "freectl": {
+      "baseUrl": "http://127.0.0.1:8090/v1",
+      "model": "default",
+      "apiKey": "YOUR_FREECTL_API_KEY"
+    }
+  }
+}

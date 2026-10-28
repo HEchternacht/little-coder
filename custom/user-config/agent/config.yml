@@ -1,0 +1,4 @@
+quietStartup: true
+defaultThinkingLevel: low
+defaultProvider: freectl-cloud
+defaultModel: default

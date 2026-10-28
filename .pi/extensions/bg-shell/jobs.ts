@@ -269,7 +269,19 @@ export function laneDelivery(lane: Lane): { deliverAs: string; triggerTurn?: boo
  * little-coder's. The watchdog is killed on the normal path so a finished job
  * leaves nothing behind, and the command's exit status is preserved.
  */
-export function wrapWithParentWatchdog(command: string, parentPid: number, pollSeconds = 5): string {
+export function wrapWithParentWatchdog(
+  command: string,
+  parentPid: number,
+  pollSeconds = 5,
+  windowsPid = process.platform === "win32",
+): string {
+  // Git Bash's `kill` only knows MSYS pids, but process.pid is a Windows pid —
+  // `kill -0` always failed there, so the watchdog killed every job right after
+  // it started. `ps -W` lists native processes with their Windows pid in the
+  // 4th field (shifted by one when a status flag leads the row).
+  const parentAlive = windowsPid
+    ? `ps -W 2>/dev/null | awk -v w="$__lc_parent" '{o=($1 ~ /^[0-9]+$/)?0:1} $(4+o)==w{f=1} END{exit !f}'`
+    : `kill -0 "$__lc_parent" 2>/dev/null`;
   return [
     `__lc_parent=${parentPid}`,
     // The watchdog's stdio is redirected away from the job's pipes. Otherwise
@@ -277,7 +289,7 @@ export function wrapWithParentWatchdog(command: string, parentPid: number, pollS
     // that sleep, the pipes stay open after the command finishes — Node's
     // `close` fires only once stdio is done, so the exit wake would arrive
     // seconds late or, if the sleep outlives us, not at all.
-    `( while kill -0 "$__lc_parent" 2>/dev/null; do sleep ${pollSeconds}; done; kill -TERM 0 2>/dev/null ) >/dev/null 2>&1 </dev/null &`,
+    `( while ${parentAlive}; do sleep ${pollSeconds}; done; kill -TERM 0 2>/dev/null ) >/dev/null 2>&1 </dev/null &`,
     `__lc_watchdog=$!`,
     // The braces must be newline-separated, not `{ cmd ; }` on one line: the
     // command is arbitrary user text and may legitimately end in a comment, a

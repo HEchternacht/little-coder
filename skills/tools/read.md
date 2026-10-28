@@ -18,11 +18,25 @@ RULES:
 - Returns format: "N\tline_content" (tab-separated line number + content)
 
 EXAMPLE:
-```tool
-{"name": "read", "input": {"path": "/absolute/path/to/file.py"}}
-```
+<tool_call>
+<function=read>
+<parameter=path>
+/absolute/path/to/file.py
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE with range:
-```tool
-{"name": "read", "input": {"path": "/absolute/path/to/file.py", "limit": 50, "offset": 100}}
-```
+<tool_call>
+<function=read>
+<parameter=path>
+/absolute/path/to/file.py
+</parameter>
+<parameter=limit>
+50
+</parameter>
+<parameter=offset>
+100
+</parameter>
+</function>
+</tool_call>

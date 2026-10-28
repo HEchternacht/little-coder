@@ -1,0 +1,12 @@
+{
+  "quietStartup": true,
+  "lastChangelogVersion": "0.83.0",
+  "theme": "dark",
+  "defaultProvider": "strata",
+  "defaultModel": "strata-sage-a1.5",
+  "skills": [
+    "-C:/Users/henri/.agents/skills/diagnosing-bugs",
+    "-C:/Users/henri/.agents/skills/systematic-debugging"
+  ],
+  "defaultThinkingLevel": "high"
+}

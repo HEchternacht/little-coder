@@ -1,7 +1,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
-import { execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { formatOutput, DEFAULT_TIMEOUT } from "./helpers.ts";
+import { resolveShell } from "../_shared/shell-resolve.ts";
 
 // Port of local/tools/shell_session.py. Two backends implemented:
 //   1. tmux-proxy — when LITTLE_CODER_TB_MODE=1, route every command to the
@@ -22,20 +23,26 @@ function inTbMode(): boolean {
 }
 
 async function execSubprocess(command: string, timeoutSec: number): Promise<string> {
-  try {
-    const buf = execSync(command, {
-      shell: "/bin/bash",
-      timeout: timeoutSec * 1000,
-      encoding: "utf-8",
-      maxBuffer: 10 * 1024 * 1024,
-    });
-    return formatOutput(String(buf), 0, process.cwd(), false, "backend=subprocess");
-  } catch (err: any) {
-    const out = (err.stdout?.toString?.() ?? "") + (err.stderr?.toString?.() ?? "");
-    const timedOut = err.code === "ETIMEDOUT" || err.signal === "SIGTERM";
-    const code = typeof err.status === "number" ? err.status : -1;
-    return formatOutput(out, code, process.cwd(), timedOut, "backend=subprocess");
+  const sh = resolveShell(process.env.LITTLE_CODER_SHELL);
+  // The resolved path is in the footer so a wrong shell guess is visible to the
+  // model instead of looking like a command that produced nothing.
+  const backend = `backend=subprocess shell=${sh.shell}`;
+  const res = spawnSync(sh.shell, [...sh.args, command], {
+    timeout: timeoutSec * 1000,
+    encoding: "utf-8",
+    maxBuffer: 10 * 1024 * 1024,
+    windowsHide: true,
+  });
+  const out = `${res.stdout == null ? "" : String(res.stdout)}${
+    res.stderr == null || String(res.stderr) === "" ? "" : `\n${String(res.stderr)}`
+  }`.trim();
+  const timedOut = res.error?.code === "ETIMEDOUT";
+  if (res.error && !timedOut) {
+    const code = typeof res.status === "number" ? res.status : -1;
+    return formatOutput(`${out}\n[spawn error] ${res.error.message ?? res.error}`.trim(), code, process.cwd(), timedOut, backend);
   }
+  const code = typeof res.status === "number" ? res.status : -1;
+  return formatOutput(out, code, process.cwd(), timedOut, backend);
 }
 
 async function execTmuxProxy(

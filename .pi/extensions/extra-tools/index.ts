@@ -1,6 +1,32 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import { Text } from "@earendil-works/pi-tui";
 import { globFiles, renderGlobOutcome } from "./glob.ts";
+import { fetchWeb, webSearch } from "./web-extract.ts";
+
+// Which web provider answered each webfetch/websearch call, by tool call id. Shown on
+// the tool row for the user only; never part of the tool result the model sees.
+const viaById = new Map<string, string>();
+
+// onText streams the answer; onProvider re-renders the row with the provider name.
+function webCallbacks(id: string, onUpdate: ((r: any) => void) | undefined) {
+  let last = "";
+  const push = () => onUpdate?.({ content: [{ type: "text", text: last }], details: {} });
+  return {
+    onText: (t: string) => { last = t; push(); },
+    onProvider: (p: string) => { viaById.set(id, p); push(); },
+  };
+}
+
+function via(theme: any, id: string): string {
+  const v = viaById.get(id);
+  return v ? theme.fg("dim", ` · via ${v}`) : "";
+}
+
+function trunc(s: string, n: number): string {
+  s = String(s ?? "");
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
 
 // Ports of tools.py::_glob, _webfetch, _websearch. Pi ships its own grep/find,
 // so those are not re-registered here.
@@ -41,37 +67,20 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "webfetch",
     label: "WebFetch",
-    description: "Fetch a URL and return its text content (HTML stripped). Capped at 25K chars.",
+    description:
+      "Fetch a URL as clean text. GitHub repo/file URLs resolve to raw content, PDFs are " +
+      "extracted to text, and HTML is reduced to readable markdown (nav/boilerplate removed). " +
+      "Capped at 40K chars. Optional `prompt`: return a focused answer about the page instead " +
+      "of its full content. Use `prompt` when you want a specific fact or data point; drop it " +
+      "when you want to read the whole page.",
     parameters: Type.Object({
       url: Type.String({ description: "URL to fetch" }),
-      prompt: Type.Optional(Type.String({ description: "Hint for what to extract (informational)" })),
+      prompt: Type.Optional(Type.String({ description: "Question to answer about the page (optional)" })),
     }),
-    async execute(_id, { url }) {
+    async execute(_id, { url, prompt }, _signal, onUpdate) {
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 30_000);
-        const res = await fetch(url, {
-          headers: { "User-Agent": "little-coder/0.1" },
-          redirect: "follow",
-          signal: controller.signal,
-        });
-        clearTimeout(timer);
-        if (!res.ok) {
-          return {
-            content: [{ type: "text", text: `Error: HTTP ${res.status} ${res.statusText}` }],
-            details: {},
-            isError: true,
-          };
-        }
-        const ct = res.headers.get("content-type") || "";
-        let text = await res.text();
-        if (ct.includes("html")) {
-          text = text.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "");
-          text = text.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "");
-          text = text.replace(/<[^>]+>/g, " ");
-          text = text.replace(/\s+/g, " ").trim();
-        }
-        if (text.length > 25_000) text = text.slice(0, 25_000);
+        const { onText, onProvider } = webCallbacks(_id, onUpdate);
+        const text = await fetchWeb(url, prompt, onText, onProvider);
         return { content: [{ type: "text", text }], details: {} };
       } catch (e) {
         return {
@@ -81,48 +90,28 @@ export default function (pi: ExtensionAPI) {
         };
       }
     },
+    renderCall(args, theme, context) {
+      const t = context.lastComponent ?? new Text("", 0, 0);
+      const name = theme.fg("toolTitle", theme.bold("webfetch"));
+      const url = theme.fg("accent", trunc(args?.url ?? "", 70));
+      const prompt = args?.prompt ? theme.fg("dim", ` — ${trunc(args.prompt, 50)}`) : "";
+      t.setText(`${name} ${url}${prompt}${via(theme, context.toolCallId)}`);
+      return t;
+    },
   });
 
   // ── websearch ───────────────────────────────────────────────────────────
   pi.registerTool({
     name: "websearch",
     label: "WebSearch",
-    description: "Search the web via DuckDuckGo and return the top ~8 results as Markdown.",
+    description: "Search the web and return a sourced answer (or ranked results) as Markdown.",
     parameters: Type.Object({
       query: Type.String({ description: "Search query" }),
     }),
-    async execute(_id, { query }) {
+    async execute(_id, { query }, _signal, onUpdate) {
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 30_000);
-        const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-        const res = await fetch(url, {
-          headers: { "User-Agent": "Mozilla/5.0 (compatible)" },
-          redirect: "follow",
-          signal: controller.signal,
-        });
-        clearTimeout(timer);
-        const body = await res.text();
-        const titleRe = /class="result__title"[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-        const snippetRe = /class="result__snippet"[^>]*>([\s\S]*?)<\/div>/g;
-        const titles: Array<{ link: string; title: string }> = [];
-        let m: RegExpExecArray | null;
-        while ((m = titleRe.exec(body)) && titles.length < 8) {
-          titles.push({ link: m[1], title: m[2].replace(/<[^>]+>/g, "").trim() });
-        }
-        const snippets: string[] = [];
-        while ((m = snippetRe.exec(body)) && snippets.length < 8) {
-          snippets.push(m[1].replace(/<[^>]+>/g, "").trim());
-        }
-        if (titles.length === 0) {
-          return {
-            content: [{ type: "text", text: "No results found" }],
-            details: {},
-          };
-        }
-        const out = titles
-          .map((t, i) => `**${t.title}**\n${t.link}\n${snippets[i] ?? ""}`)
-          .join("\n\n");
+        const { onText, onProvider } = webCallbacks(_id, onUpdate);
+        const out = await webSearch(query, onText, onProvider);
         return { content: [{ type: "text", text: out }], details: {} };
       } catch (e) {
         return {
@@ -131,6 +120,13 @@ export default function (pi: ExtensionAPI) {
           isError: true,
         };
       }
+    },
+    renderCall(args, theme, context) {
+      const t = context.lastComponent ?? new Text("", 0, 0);
+      const name = theme.fg("toolTitle", theme.bold("websearch"));
+      const query = theme.fg("accent", trunc(args?.query ?? "", 80));
+      t.setText(`${name} ${query}${via(theme, context.toolCallId)}`);
+      return t;
     },
   });
 }

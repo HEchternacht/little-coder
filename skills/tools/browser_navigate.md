@@ -17,6 +17,10 @@ RULES:
 - Do not navigate the same URL twice in a row; use BrowserBack or scroll instead.
 
 EXAMPLE:
-```tool
-{"name": "BrowserNavigate", "input": {"url": "https://en.wikipedia.org/wiki/Turing_machine"}}
-```
+<tool_call>
+<function=BrowserNavigate>
+<parameter=url>
+https://en.wikipedia.org/wiki/Turing_machine
+</parameter>
+</function>
+</tool_call>

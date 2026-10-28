@@ -17,6 +17,10 @@ RULES:
 - Good for reading documentation, API references, web pages
 
 EXAMPLE:
-```tool
-{"name": "webfetch", "input": {"url": "https://docs.python.org/3/library/json.html"}}
-```
+<tool_call>
+<function=webfetch>
+<parameter=url>
+https://docs.python.org/3/library/json.html
+</parameter>
+</function>
+</tool_call>

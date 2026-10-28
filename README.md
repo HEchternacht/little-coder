@@ -448,6 +448,8 @@ This is where the scaffolding work now compounds: knowledge injection/selection,
 
 **`--update` flag** — pass `little-coder --update` to force an immediate version check, bypassing the 12-hour cache. Useful right after a release. The flag is stripped before pi sees argv so it won't produce an "Unknown option" error.
 
+**`ShellSession`/`ShellStart` return `exit=-1` with no output on Windows** — no bash was found. Install Git for Windows, or set `LITTLE_CODER_SHELL` to your `bash.exe`. The search order is `%ProgramFiles%[x86]\Git\bin\bash.exe`, then `C:\Program Files[ (x86)]\Git\{bin,usr\bin}\bash.exe`, then bash on PATH via `where bash.exe`; `C:\Windows\System32\bash.exe` is deliberately skipped (legacy WSL bash takes the command on stdin and rejects Windows paths), and `ShellStart` refuses when only cmd.exe exists. The footer of a `ShellSession` result names the shell it actually used.
+
 **Auto-update fails on Windows (≤ v1.9.5): `npm exit null`** — the updater in those versions can't locate `npm.cmd`. Fixed in v1.9.6, but the broken updater can't deliver its own fix — run `npm install -g little-coder@latest` once to get there, then auto-update works normally.
 
 **`little-coder: command not found`** — npm's global bin directory isn't on your PATH. Run `npm config get prefix` to see where it installed; add `<prefix>/bin` to your PATH. Or reinstall with `sudo` if your prefix needs root.

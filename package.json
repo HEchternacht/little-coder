@@ -28,19 +28,25 @@
     "LICENSE",
     "NOTICE",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "custom/"
   ],
   "scripts": {
     "pi": "pi",
     "test": "vitest run",
     "test:py": "python3 -m pytest benchmarks/test_rpc_client.py -q",
     "typecheck": "tsc --noEmit",
-    "build:pi-package": "node scripts/build-pi-package.mjs"
+    "build:pi-package": "node scripts/build-pi-package.mjs",
+    "postinstall": "node scripts/apply-custom-patches.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "^0.83.0",
-    "@sinclair/typebox": "^0.34.49",
-    "playwright": "^1.59.1"
+    "@earendil-works/pi-coding-agent": "0.83.0",
+    "@sinclair/typebox": "0.34.52",
+    "playwright": "1.63.0",
+    "@mozilla/readability": "0.6.0",
+    "linkedom": "0.16.11",
+    "turndown": "7.2.4",
+    "unpdf": "1.9.1"
   },
   "overrides": {
     "node-domexception": "file:./vendor/node-domexception"

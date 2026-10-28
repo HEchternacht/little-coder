@@ -21,14 +21,28 @@ RULES:
 - Batch multiple disjoint changes in one call by passing multiple `edits[]` entries
 
 EXAMPLE (single change):
-```tool
-{"name": "edit", "input": {"path": "/absolute/path/file.py", "edits": [{"oldText": "def hello():\n    return 1", "newText": "def hello():\n    return 2"}]}}
-```
+<tool_call>
+<function=edit>
+<parameter=path>
+/absolute/path/file.py
+</parameter>
+<parameter=edits>
+[{"oldText": "def hello():\n    return 1", "newText": "def hello():\n    return 2"}]
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE (two changes in one call):
-```tool
-{"name": "edit", "input": {"path": "/absolute/path/file.py", "edits": [{"oldText": "MAX = 10", "newText": "MAX = 20"}, {"oldText": "TIMEOUT = 5", "newText": "TIMEOUT = 30"}]}}
-```
+<tool_call>
+<function=edit>
+<parameter=path>
+/absolute/path/file.py
+</parameter>
+<parameter=edits>
+[{"oldText": "MAX = 10", "newText": "MAX = 20"}, {"oldText": "TIMEOUT = 5", "newText": "TIMEOUT = 30"}]
+</parameter>
+</function>
+</tool_call>
 
 RECOVERY WHEN `edit` FAILS:
 - "String not found" → use `read` to get the exact current content (whitespace often differs), then retry `edit` with the exact string

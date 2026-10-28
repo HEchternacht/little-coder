@@ -1,0 +1,11 @@
+[
+  "ShellSession",
+  "ShellSessionCwd",
+  "ShellSessionReset",
+  "dalfox",
+  "ffuf",
+  "httpx",
+  "katana",
+  "nmap",
+  "nuclei"
+]

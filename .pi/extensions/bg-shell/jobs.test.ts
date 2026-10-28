@@ -225,7 +225,13 @@ describe("formatElapsed", () => {
 });
 
 describe("wrapWithParentWatchdog", () => {
-  const wrapped = wrapWithParentWatchdog("python train.py", 4242, 5);
+  const wrapped = wrapWithParentWatchdog("python train.py", 4242, 5, false);
+
+  it("checks the parent by Windows pid via ps -W on Windows", () => {
+    const win = wrapWithParentWatchdog("python train.py", 4242, 5, true);
+    expect(win).toContain("ps -W");
+    expect(win).not.toContain("kill -0");
+  });
 
   it("polls the real parent pid and kills its own group", () => {
     expect(wrapped).toContain("__lc_parent=4242");

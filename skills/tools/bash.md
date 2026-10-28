@@ -19,11 +19,22 @@ RULES:
 - Returns combined stdout and stderr
 
 EXAMPLE:
-```tool
-{"name": "bash", "input": {"command": "ls -la /path/to/project/"}}
-```
+<tool_call>
+<function=bash>
+<parameter=command>
+ls -la /path/to/project/
+</parameter>
+</function>
+</tool_call>
 
 EXAMPLE with timeout:
-```tool
-{"name": "bash", "input": {"command": "pip install requests", "timeout": 120}}
-```
+<tool_call>
+<function=bash>
+<parameter=command>
+pip install requests
+</parameter>
+<parameter=timeout>
+120
+</parameter>
+</function>
+</tool_call>

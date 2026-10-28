@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { SHELL_TOOLS, detectWriteTargets, splitCommandChain } from "../_shared/shell-write.ts";
 import { createEditConfirmer } from "./manual-edit-confirm.ts";
@@ -265,8 +266,47 @@ export function firstUnsafeInvocation(command: string): string | null {
 // Which tools count as "hands a string to a shell" lives in _shared, so this
 // gate and write-guard can never disagree about it again (issue #70).
 
+// `LITTLE_CODER_PERMISSION_MODE` set in the user's .env (read by lc.cmd) reliably
+// fails to reach this extension's process.env — same propagation gap documented
+// in .pi/extensions/subagent/spawn.ts (subCoderAccess/buildChildEnv/defaultConcurrency),
+// confirmed live here too: lc-model.log shows lc.cmd itself resolving
+// PERMISSION_MODE=[accept-all] from the .env file right before launch, while this
+// extension's own tool_call handler sees process.env.LITTLE_CODER_PERMISSION_MODE as
+// undefined moments later in the same run. Reading the .env file directly, in-process,
+// sidesteps whatever breaks that inheritance instead of chasing it further — it still
+// only takes effect when the user's own .env actually says so, so the whitelist default
+// (auto) is unchanged for anyone who hasn't set it.
+const ENV_FILE_CANDIDATES = [
+  process.env.LITTLE_CODER_ENV_FILE,
+  "C:\\Users\\henri\\AppData\\Roaming\\npm\\.env",
+].filter((p): p is string => typeof p === "string" && p.length > 0);
+
+function readEnvFileVar(key: string): string | undefined {
+  for (const file of ENV_FILE_CANDIDATES) {
+    try {
+      if (!existsSync(file)) continue;
+      const text = readFileSync(file, "utf8");
+      for (const rawLine of text.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#")) continue;
+        const eq = line.indexOf("=");
+        if (eq === -1) continue;
+        if (line.slice(0, eq).trim() !== key) continue;
+        let value = line.slice(eq + 1).trim();
+        if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+          value = value.slice(1, -1);
+        }
+        return value;
+      }
+    } catch {
+      // unreadable — try the next candidate
+    }
+  }
+  return undefined;
+}
+
 function getPermissionMode(): "auto" | "accept-all" | "manual" {
-  const v = process.env.LITTLE_CODER_PERMISSION_MODE;
+  const v = process.env.LITTLE_CODER_PERMISSION_MODE ?? readEnvFileVar("LITTLE_CODER_PERMISSION_MODE");
   if (v === "accept-all" || v === "manual") return v;
   return "auto";
 }
