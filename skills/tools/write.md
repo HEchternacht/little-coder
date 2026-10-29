@@ -11,10 +11,11 @@ Create a **new** file with the given content. Creates parent directories automat
 
 REQUIRED: path (absolute), content (full file content)
 
-**`write` is for creating new files only.** If the file already exists, `write` will be **refused** by the tool and return an error telling you to use `edit` instead. Do not retry `write` on the same path — it will be refused again.
+**Prefer `write` for new files.** If the file already exists, `write` replaces it: the old file is kept as `<file>.bak<date-time>` and the result says so. For small changes to an existing file, `edit` is still better.
 
 WHEN TO USE `write`:
 - The file does not exist yet and you are creating it from scratch
+- You really mean to replace a whole existing file (its old version is backed up automatically)
 
 WHEN TO USE `edit` INSTEAD:
 - ANY change to an existing file — bug fixes, refactors, format tweaks, adding a function, renaming a variable, everything. `edit` takes `path` + `edits: [{oldText, newText}]` and patches in place.

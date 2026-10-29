@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 import { harnessIntervention } from "../_shared/intervention.ts";
 import { SHELL_TOOLS, detectWriteTargets } from "../_shared/shell-write.ts";
@@ -156,7 +156,22 @@ export function writeVerdict(resolved: string, truncates = true): WriteVerdict |
 // rewritten. We now enforce at the `tool_call` event instead, which fires for
 // whichever `write` implementation runs and lets us both normalize the path in
 // place and block the call before it executes.
+// Local change: a write over an existing file is no longer refused. The old file
+// is saved as `<file>.bak<YYYYMMDD-HHMMSS>` (a copy, so a later hook blocking the
+// write loses nothing) and the write goes through; the tool result tells the
+// model where the old content went.
+function backupName(resolved: string): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  let out = `${resolved}.bak${stamp}`;
+  for (let i = 2; existsSync(out); i++) out = `${resolved}.bak${stamp}-${i}`;
+  return out;
+}
+
 export default function (pi: ExtensionAPI) {
+  const backups = new Map<string, { resolved: string; backup: string }>(); // toolCallId -> saved copy
+
   pi.on("tool_call", async (event, ctx) => {
     if (String((event as any).toolName ?? "").toLowerCase() !== "write") return;
     const input = ((event as any).input ?? {}) as Record<string, unknown>;
@@ -170,8 +185,33 @@ export default function (pi: ExtensionAPI) {
 
     const verdict = writeVerdict(resolved);
     if (!verdict) return;
+    if (!isReservedDeviceName(resolved)) {
+      try {
+        const backup = backupName(resolved);
+        copyFileSync(resolved, backup);
+        backups.set(String((event as any).toolCallId), { resolved, backup });
+        harnessIntervention(ctx, `${basename(resolved)} already existed: renamed it to ${basename(backup)}.`);
+        return;
+      } catch {
+        // could not save the old file (locked, permissions): refuse as before
+      }
+    }
     harnessIntervention(ctx, verdict.intervention);
     return { block: true, reason: verdict.reason };
+  });
+
+  pi.on("tool_result", async (event) => {
+    const b = backups.get(String((event as any).toolCallId));
+    if (!b) return;
+    backups.delete(String((event as any).toolCallId));
+    const content = ((event as any).content ?? []) as any[];
+    if ((event as any).isError) return; // the write failed; the copy stays as a spare
+    return {
+      content: [
+        ...content,
+        { type: "text", text: `\nWarning: ${b.resolved} already existed; the old file was renamed to ${b.backup}.` },
+      ],
+    };
   });
 
   // Issue #70: the same guarantee, for the shell. `write` being refused pushed
