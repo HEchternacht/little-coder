@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveOverridePath } from "../llama-cpp-provider/config.ts";
@@ -96,12 +97,19 @@ function loadDefaults(): PhaseDefaults {
   return resolvePhaseDefaults(shipped, user);
 }
 
+// henri: what the commands set is kept for the next start, over the models.json defaults (null = cleared with "off")
+const REMEMBERED = join(homedir(), ".config", "little-coder", "phase-models.json");
+function remember(): void {
+  const { planModel = null, actionModel = null, handover } = state;
+  writeFileSync(REMEMBERED, JSON.stringify({ planModel, actionModel, handover }, null, 2));
+}
+
 /** Reset to configured defaults. Called at session start so a /clear or a
  *  resumed session starts from config rather than inheriting stale tags. */
 export function resetState(): void {
-  const d = loadDefaults();
-  state.planModel = d.planModel;
-  state.actionModel = d.actionModel;
+  const d = { ...loadDefaults(), ...readJsonSafe(REMEMBERED) };
+  state.planModel = d.planModel ?? undefined;
+  state.actionModel = d.actionModel ?? undefined;
   state.handover = d.handover;
   state.loaded = true;
 }
@@ -220,6 +228,7 @@ function registerPhaseCommand(pi: ExtensionAPI, phase: Phase): void {
 
       if (arg === "off" || arg === "none") {
         setPhaseModel(phase, undefined);
+        remember();
         setIndicator(ctx);
         ctx.ui?.notify?.(`${phase} model cleared — falls back to the active model`, "info");
         return;
@@ -249,6 +258,7 @@ function registerPhaseCommand(pi: ExtensionAPI, phase: Phase): void {
       }
 
       setPhaseModel(phase, chosen);
+      remember();
       setIndicator(ctx);
       ctx.ui?.notify?.(`${phase} model: ${chosen}`, "info");
     },
@@ -279,6 +289,7 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       state.handover = arg;
+      remember();
       setIndicator(ctx);
       ctx.ui?.notify?.(
         arg === "auto"

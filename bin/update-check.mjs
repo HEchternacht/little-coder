@@ -175,6 +175,7 @@ export async function checkForUpdate(currentVersion, opts = {}) {
   if (skip === true) return false;
 
   const force = opts.force ?? false;
+  if (!force) return false; // henri: no automatic check; `little-coder --update` still works
   let latest = (!force && readCache()?.latest) || null;
   if (!latest) {
     latest = await fetchLatest();
